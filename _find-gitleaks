@@ -1,0 +1,9 @@
+# Sourced by the hooks: sets GITLEAKS to the gitleaks binary, or empty. Doesn't rely on PATH alone:
+# sessions started with a short PATH (no ~/.local/bin) used to skip the scan and make commits
+# without the Scanned-by trailer, which CI then failed.
+GITLEAKS=$(command -v gitleaks 2>/dev/null) || GITLEAKS=
+if [ -z "$GITLEAKS" ]; then
+  for p in "$HOME/.local/bin/gitleaks" /usr/local/bin/gitleaks /opt/homebrew/bin/gitleaks /usr/bin/gitleaks; do
+    if [ -x "$p" ]; then GITLEAKS=$p; break; fi
+  done
+fi
