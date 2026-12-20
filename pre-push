@@ -5,6 +5,25 @@
 # Skip once: SKIP_SCANNED_BY_CHECK=1 git push. Off for a repo: git config hooks.scannedByTrailer false
 input=$(cat)
 zero=0000000000000000000000000000000000000000
+. "$(dirname "$0")/_find-gitleaks"
+# Scan what is being pushed, whatever the commit hooks did (H109 follow-up, 2026-12-20): a commit made with
+# --no-verify or without hooks still meets gitleaks here. No gitleaks: no push.
+if [ -z "$GITLEAKS" ]; then
+  echo "pre-push: gitleaks is not installed, so the push can't be scanned; push blocked" >&2
+  exit 1
+fi
+printf '%s\n' "$input" | while read -r lref lsha rref rsha; do
+  [ -n "$lsha" ] || continue
+  case "$lsha" in *[!0]*) ;; *) continue ;; esac   # branch delete
+  case "$rsha" in
+    *[!0]*) if git cat-file -e "$rsha^{commit}" 2>/dev/null; then range="$rsha..$lsha"; else range="$lsha --not --remotes=$1"; fi ;;
+    *) range="$lsha --not --remotes=$1" ;;
+  esac
+  "$GITLEAKS" git --redact --no-banner -l warn --log-opts="$range" . >&2 || {
+    echo "pre-push: gitleaks found a possible secret in the commits being pushed ($lref); push blocked" >&2
+    exit 1
+  }
+done || exit 1
 if [ -z "$SKIP_SCANNED_BY_CHECK" ] && [ "$(git config --bool hooks.scannedByTrailer)" != false ]; then
   tab=$(printf '\t')
   missing=$(printf '%s\n' "$input" | while read -r lref lsha rref rsha; do
