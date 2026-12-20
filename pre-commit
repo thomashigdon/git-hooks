@@ -8,7 +8,9 @@ if [ -z "$SKIP_GITLEAKS" ]; then
       exit 1
     }
   else
-    echo "gitleaks: not installed, secret scan skipped (this commit gets no Scanned-by trailer)" >&2
+    # Fail closed (security inspection H109, 2026-12-20): no scanner, no commit.
+    echo "gitleaks: not installed, so the secret scan can't run; commit blocked (install gitleaks, or set SKIP_GITLEAKS: that commit gets no Scanned-by trailer and pre-push refuses it)" >&2
+    exit 1
   fi
 fi
 exec "$(dirname "$0")/_run-repo-hook" pre-commit "$@"
